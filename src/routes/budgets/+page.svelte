@@ -14,6 +14,7 @@
     import CreditCard from 'lucide-svelte/icons/credit-card';
     import Banknote from 'lucide-svelte/icons/banknote';
     import Landmark from 'lucide-svelte/icons/landmark';
+    import WalletDropdown from '$lib/components/WalletDropdown.svelte';
 
     let budgets = $state<Budget[]>([]);
     let categories = $state<Category[]>([]);
@@ -46,7 +47,7 @@
     let categoryId = $state('');
     let amount = $state('');
     let period = $state<'monthly' | 'weekly'>('monthly');
-    let selectedSource = $state<string>('Semua');
+    let selectedWalletId = $state<string>('all');
 
     // Form state for Wallet
     let walletName = $state('');
@@ -119,11 +120,13 @@
             endDate.setMonth(endDate.getMonth() + 1);
             endDate.setDate(0); // End of month
 
+            const selectedWalletName = selectedWalletId === 'all' ? undefined : wallets.find(w => w.$id === selectedWalletId)?.name;
+
             await api.createBudget({
                 userId: $user.$id,
                 categoryId,
                 amount: parseFloat(amount),
-                source: selectedSource === 'Semua' ? undefined : selectedSource,
+                source: selectedWalletName,
                 period,
                 startDate: startDate.toISOString(),
                 endDate: endDate.toISOString(),
@@ -140,7 +143,7 @@
             showAddModal = false;
             categoryId = '';
             amount = '';
-            selectedSource = 'Semua';
+            selectedWalletId = 'all';
             await loadData();
         } catch (e: any) {
             console.error('Budget creation error:', e);
@@ -388,20 +391,12 @@
 
                 <div>
                     <label class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-gray-400">Source of Funds</label>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" 
-                            class={`rounded-xl px-4 py-2 text-xs font-bold transition-all ${selectedSource === 'Semua' ? 'bg-black text-white' : 'bg-gray-100 text-gray-500'}`}
-                            onclick={() => selectedSource = 'Semua'}>
-                            Semua
-                        </button>
-                        {#each wallets as wallet}
-                            <button type="button" 
-                                class={`rounded-xl px-4 py-2 text-xs font-bold transition-all ${selectedSource === wallet.name ? 'bg-black text-white' : 'bg-gray-100 text-gray-500'}`}
-                                onclick={() => selectedSource = wallet.name}>
-                                {wallet.name}
-                            </button>
-                        {/each}
-                    </div>
+                    <WalletDropdown 
+                        wallets={wallets} 
+                        selectedWalletId={selectedWalletId} 
+                        onSelect={(id) => selectedWalletId = id} 
+                        showAll={true}
+                    />
                 </div>
 
                 <div class="pt-4">

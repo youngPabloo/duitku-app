@@ -20,6 +20,7 @@
     import X from 'lucide-svelte/icons/x';
     import TrendingUp from 'lucide-svelte/icons/trending-up';
     import TrendingDown from 'lucide-svelte/icons/trending-down';
+    import WalletDropdown from '$lib/components/WalletDropdown.svelte';
 
     let transactions = $state<Transaction[]>([]);
     let wallets = $state<WalletType[]>([]);
@@ -34,6 +35,7 @@
     let selectedTransaction = $state<Transaction | null>(null);
     let isDeletingTransaction = $state(false);
     let isUpdatingTransaction = $state(false);
+    let selectedDashboardWalletId = $state<string>('all');
 
     // Form state for Edit Transaction
     let editTitle = $state('');
@@ -60,15 +62,23 @@
     }
 
     const totalBalance = $derived(
-        wallets.length > 0 
-            ? wallets.reduce((sum, w) => sum + w.balance, 0) +
-              transactions.filter(t => !t.walletId && t.type === 'income').reduce((acc, t) => acc + t.amount, 0) -
-              transactions.filter(t => !t.walletId && t.type === 'expense').reduce((acc, t) => acc + t.amount, 0)
-            : transactions.reduce((acc, t) => t.type === 'income' ? acc + t.amount : acc - t.amount, 0)
+        selectedDashboardWalletId === 'all'
+            ? (wallets.length > 0 
+                ? wallets.reduce((sum, w) => sum + w.balance, 0) +
+                  transactions.filter(t => !t.walletId && t.type === 'income').reduce((acc, t) => acc + t.amount, 0) -
+                  transactions.filter(t => !t.walletId && t.type === 'expense').reduce((acc, t) => acc + t.amount, 0)
+                : transactions.reduce((acc, t) => t.type === 'income' ? acc + t.amount : acc - t.amount, 0))
+            : (wallets.find(w => w.$id === selectedDashboardWalletId)?.balance || 0)
+    );
+
+    const filteredTransactionsForDashboard = $derived(
+        selectedDashboardWalletId === 'all'
+            ? transactions
+            : transactions.filter(t => t.walletId === selectedDashboardWalletId)
     );
 
     const totalSpent = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'expense' && new Date(t.date).getMonth() === new Date().getMonth())
             .reduce((sum, t) => sum + t.amount, 0)
     );
@@ -86,13 +96,13 @@
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     
     const expenses30Days = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'expense' && new Date(t.date) >= thirtyDaysAgo)
             .reduce((sum, t) => sum + t.amount, 0)
     );
 
     const income30Days = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'income' && new Date(t.date) >= thirtyDaysAgo)
             .reduce((sum, t) => sum + t.amount, 0)
     );
@@ -106,25 +116,25 @@
     startOfLastWeek.setDate(startOfThisWeek.getDate() - 7);
 
     const incomeThisWeek = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'income' && new Date(t.date) >= startOfThisWeek)
             .reduce((sum, t) => sum + t.amount, 0)
     );
 
     const incomeLastWeek = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'income' && new Date(t.date) >= startOfLastWeek && new Date(t.date) < startOfThisWeek)
             .reduce((sum, t) => sum + t.amount, 0)
     );
 
     const expenseThisWeek = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'expense' && new Date(t.date) >= startOfThisWeek)
             .reduce((sum, t) => sum + t.amount, 0)
     );
 
     const expenseLastWeek = $derived(
-        transactions
+        filteredTransactionsForDashboard
             .filter(t => t.type === 'expense' && new Date(t.date) >= startOfLastWeek && new Date(t.date) < startOfThisWeek)
             .reduce((sum, t) => sum + t.amount, 0)
     );
@@ -315,12 +325,13 @@
 
         <!-- Balance Card -->
         <div class="mb-8 text-center">
-            <div class="mb-2 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 shadow-sm">
-                <div class="h-4 w-6 rounded bg-gradient-to-r from-green-400 to-emerald-500"></div>
-                <span class="text-sm font-medium text-gray-600">
-                    {wallets.length > 0 ? wallets[0].name : '**** 3425'}
-                </span>
-                <span class="text-xs text-gray-400">▼</span>
+            <div class="mb-2 flex justify-center">
+                <WalletDropdown 
+                    wallets={wallets} 
+                    selectedWalletId={selectedDashboardWalletId} 
+                    onSelect={(id) => selectedDashboardWalletId = id} 
+                    showAll={true}
+                />
             </div>
             
             <p class="mb-1 text-sm text-gray-500">Your Balance</p>
@@ -452,12 +463,12 @@
             </div>
             
             <div class="space-y-4">
-                {#if transactions.length === 0}
+                {#if filteredTransactionsForDashboard.length === 0}
                     <div class="rounded-3xl bg-white p-12 text-center border-2 border-dashed border-gray-100">
                         <p class="text-sm font-bold text-gray-400">No transactions yet.</p>
                     </div>
                 {:else}
-                    {#each transactions.slice(0, 5) as transaction}
+                    {#each filteredTransactionsForDashboard.slice(0, 5) as transaction}
                         {@const Icon = getCategoryIcon(transaction.categoryId)}
                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                         <!-- svelte-ignore a11y_no_static_element_interactions -->

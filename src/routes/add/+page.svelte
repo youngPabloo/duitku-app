@@ -16,12 +16,13 @@
     import ChevronDown from 'lucide-svelte/icons/chevron-down';
     import X from 'lucide-svelte/icons/x';
     import Check from 'lucide-svelte/icons/check';
+    import WalletDropdown from '$lib/components/WalletDropdown.svelte';
     
     let title = $state('');
     let amount = $state('');
     let type = $state<'income' | 'expense'>('expense');
     let categoryId = $state('');
-    let source = $state<string>('');
+    let walletId = $state<string>('');
     let date = $state(new Date().toISOString().split('T')[0]);
     let notes = $state('');
     let isSubmitting = $state(false);
@@ -45,9 +46,7 @@
             wallets = walletRes.documents;
             
             if (wallets.length > 0) {
-                source = wallets[0].name;
-            } else {
-                source = 'Tunai';
+                walletId = wallets[0].$id;
             }
         } catch (e) {
             console.error(e);
@@ -68,7 +67,7 @@
         
         isSubmitting = true;
         try {
-            const selectedWallet = wallets.find(w => w.name === source);
+            const selectedWallet = wallets.find(w => w.$id === walletId);
             const transactionAmount = parseFloat(amount);
             
             await api.createTransaction({
@@ -77,7 +76,7 @@
                 amount: transactionAmount,
                 type,
                 categoryId: categoryId || 'general',
-                walletId: selectedWallet?.$id,
+                walletId: walletId,
                 date: new Date(date).toISOString(),
                 notes
             });
@@ -175,35 +174,16 @@
                 </div>
 
                 <!-- Source Section -->
-                <div class="space-y-4">
+                <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2 px-1">
                         <WalletIcon size={16} class="text-gray-400" />
                         <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Source of Funds</span>
                     </div>
-                    <div class="flex gap-3 overflow-x-auto pb-4 no-scrollbar -mx-6 px-6">
-                        {#each wallets as w}
-                            <button 
-                                type="button" 
-                                class={`flex min-w-[110px] flex-col items-start gap-2 rounded-2xl border p-3.5 transition-all ${source === w.name ? 'border-black bg-black text-white shadow-xl scale-105' : 'border-gray-100 bg-white text-gray-600 hover:border-gray-300'}`}
-                                onclick={() => source = w.name}
-                            >
-                                <div class={`rounded-lg p-2 ${source === w.name ? 'bg-white/10' : 'bg-gray-50'}`}>
-                                    <svelte:component this={getWalletIcon(w.type)} size={18} />
-                                </div>
-                                <div class="mt-1">
-                                    <p class="text-[9px] font-bold uppercase tracking-wider text-gray-400">{w.type}</p>
-                                    <p class="text-xs font-black whitespace-nowrap">{w.name}</p>
-                                </div>
-                            </button>
-                        {/each}
-                        {#if wallets.length === 0}
-                            <div class="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-gray-100 p-8 text-center">
-                                <WalletIcon size={32} class="mb-2 text-gray-200" />
-                                <p class="text-xs font-medium text-gray-400">No wallets found</p>
-                                <a href="/budgets" class="mt-2 text-xs font-bold text-black underline">Add Wallet</a>
-                            </div>
-                        {/if}
-                    </div>
+                    <WalletDropdown 
+                        wallets={wallets} 
+                        selectedWalletId={walletId} 
+                        onSelect={(id) => walletId = id} 
+                    />
                 </div>
 
                 <!-- Category & Date Grid -->
